@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>弹簧双振子实验台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: lab bench — wide track view on top, v–t / x–t plots + energy column below, readouts, controls, theory. */
+:root{
+  --bg:#EEF1F4; --surface:#FFFFFF; --surface-2:#F4F6F8; --ink:#14202E; --muted:#5C6B7C; --line:#D5DCE4;
+  --accent:#1F4E8C; --accent-ink:#FFFFFF; --accent-soft:#E2EAF5;
+  --a:#D9480F; --b:#1C7ED6; --cm:#2B8A3E; --spring:#5C6B7C; --force:#C2255C; --ep:#9C36B5;
+  --track:#E7EBF0; --tick:rgba(20,32,46,.35); --grid:rgba(20,32,46,.09); --pill:rgba(255,255,255,.9);
+  --f-ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --f-num:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Roboto Mono",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0C1118; --surface:#131B26; --surface-2:#18222F; --ink:#E4EAF2; --muted:#8F9CAE; --line:#27323F;
+  --accent:#8DB4F0; --accent-ink:#0C1118; --accent-soft:#1D2A3D;
+  --a:#FF8A4C; --b:#5CB0FF; --cm:#69DB7C; --spring:#A3B1C2; --force:#F783AC; --ep:#DA77F2;
+  --track:#1A2431; --tick:rgba(228,234,242,.35); --grid:rgba(228,234,242,.08); --pill:rgba(19,27,38,.92);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0C1118; --surface:#131B26; --surface-2:#18222F; --ink:#E4EAF2; --muted:#8F9CAE; --line:#27323F;
+  --accent:#8DB4F0; --accent-ink:#0C1118; --accent-soft:#1D2A3D;
+  --a:#FF8A4C; --b:#5CB0FF; --cm:#69DB7C; --spring:#A3B1C2; --force:#F783AC; --ep:#DA77F2;
+  --track:#1A2431; --tick:rgba(228,234,242,.35); --grid:rgba(228,234,242,.08); --pill:rgba(19,27,38,.92);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--f-ui);font-size:15px;line-height:1.55}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--muted);margin:0 0 4px}
+h1{font-size:clamp(24px,3.2vw,34px);line-height:1.15;margin:0;font-weight:750;letter-spacing:-.01em;text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--muted);max-width:64ch}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.preset{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}
+.preset small{font-family:var(--f-num);font-size:11.5px;color:var(--muted)}
+.preset:hover{border-color:var(--accent)}
+.preset[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;padding:10px 14px 8px;flex-wrap:wrap}
+.panel-head b{font-size:14px;font-weight:650}
+.panel-head span{font-size:12px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:var(--surface-2);color:var(--ink);padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.cv{position:relative;width:100%}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#trackBox{aspect-ratio:4.2/1;min-height:210px}
+.plots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.42fr);gap:16px}
+.plotBox{aspect-ratio:1.55/1}
+#energyBox{flex:1;min-height:220px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 14px 10px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:16px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.legend i.d{border-top-style:dashed}
+.readout{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.cell{padding:10px 14px 11px;border-right:1px solid var(--line);min-width:0}
+.cell:last-child{border-right:0}
+.cell .k{font-size:12px;color:var(--muted)}
+.cell .v{font-family:var(--f-num);font-size:clamp(16px,1.6vw,21px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.controls{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 16px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:13px;margin:0;color:var(--muted);font-weight:600;letter-spacing:.06em}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 18px}
+.field{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;min-width:0}
+.field label{font-size:13.5px}
+.field output{font-family:var(--f-num);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:inherit;font-size:14px;display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:8px 13px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);min-width:84px;justify-content:center}
+.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer}
+.chk input{accent-color:var(--accent);width:16px;height:16px}
+.note{font-size:12px;color:var(--muted)}
+.warn{font-size:12.5px;color:var(--force)}
+.observe p{margin:0;font-size:14px}
+.observe p+p{margin-top:8px}
+.tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;margin-bottom:3px}
+details.theory{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+details.theory>summary{cursor:pointer;padding:14px 16px;font-weight:650;list-style:none;display:flex;gap:10px;align-items:center}
+details.theory>summary::-webkit-details-marker{display:none}
+details.theory>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.theory[open]>summary::before{transform:rotate(45deg)}
+details.theory>summary span{font-weight:400;color:var(--muted);font-size:13px}
+.tb{padding:0 16px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
+.tb section{min-width:0}
+.tb h3{font-size:15px;margin:0 0 6px}
+.tb p{margin:0 0 8px;max-width:64ch}
+.eq{font-family:"Times New Roman",Times,serif;font-size:17px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0 10px;overflow-x:auto;white-space:nowrap}
+.eq i{font-style:italic}
+@media (max-width:1000px){.plots{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .plots .energy{grid-column:1/-1} #energyBox{min-height:160px;flex:none;aspect-ratio:3/1} .controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .controls .observe{grid-column:1/-1} .readout{grid-template-columns:repeat(3,minmax(0,1fr))} .cell:nth-child(3){border-right:0} .cell:nth-child(-n+3){border-bottom:1px solid var(--line)}}
+@media (max-width:720px){.plots,.controls,.tb{grid-template-columns:minmax(0,1fr)} #trackBox{aspect-ratio:2.4/1;min-height:170px} .readout{grid-template-columns:repeat(2,minmax(0,1fr))} .cell{border-right:1px solid var(--line)!important;border-bottom:1px solid var(--line)} .cell:nth-child(2n){border-right:0!important} .preset{flex:1 1 calc(33% - 8px)}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">动量守恒 · 交互演示</p>
+      <h1>弹簧双振子</h1>
+      <p class="lede">光滑水平面上,物块 A、B 用一根轻弹簧连在一起。推一下其中一个,看动量怎样在两物块之间传递;再换到“质心参考系”,同一个运动会变成两个对称的简谐振动。</p>
+    </div>
+    <div class="presets" role="group" aria-label="预设">
+      <button class="preset" data-p="eq">等质量 A 撞 B<small>1 kg · 1 kg</small></button>
+      <button class="preset" data-p="heavy">A 重 B 轻<small>3 kg · 1 kg</small></button>
+      <button class="preset" data-p="light">A 轻 B 重<small>1 kg · 3 kg</small></button>
+      <button class="preset" data-p="comp">压缩后释放<small>静止 · 压缩 0.3 m</small></button>
+      <button class="preset" data-p="head">相向运动<small>+2 · −2 m/s</small></button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head">
+      <b>运动画面</b>
+      <div class="seg" role="group" aria-label="参考系">
+        <button id="fG" aria-pressed="true">地面参考系</button>
+        <button id="fC" aria-pressed="false">质心参考系</button>
+      </div>
+    </div>
+    <div class="cv" id="trackBox"><canvas id="cvT" aria-label="两物块与弹簧的运动画面"></canvas></div>
+  </section>
+
+  <section class="plots">
+    <div class="panel">
+      <div class="panel-head"><b>v–t 图</b><span id="vtFrame">地面参考系</span></div>
+      <div class="cv plotBox"><canvas id="cvV" aria-label="速度时间图"></canvas></div>
+      <div class="legend"><span><i style="border-color:var(--a)"></i>v<sub>A</sub></span><span><i style="border-color:var(--b)"></i>v<sub>B</sub></span><span><i class="d" style="border-color:var(--cm)"></i>v<sub>质心</sub></span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><b>x–t 图</b><span>弹簧形变量 = B 相对 A 的位移</span></div>
+      <div class="cv plotBox"><canvas id="cvX" aria-label="相对位移时间图"></canvas></div>
+      <div class="legend"><span><i style="border-color:var(--ep)"></i>Δx(伸长为正)</span><span id="lgDisp" hidden><i class="d" style="border-color:var(--a)"></i>x<sub>A</sub> <i class="d" style="border-color:var(--b);margin-left:6px"></i>x<sub>B</sub>(所选参考系中的位移)</span></div>
+    </div>
+    <div class="panel energy">
+      <div class="panel-head"><b>能量</b><span id="enFrame">地面系</span></div>
+      <div class="cv" id="energyBox"><canvas id="cvE" aria-label="能量条"></canvas></div>
+    </div>
+  </section>
+
+  <section class="readout">
+    <div class="cell"><div class="k">v<sub>A</sub></div><div class="v" id="rA">—</div><div class="s" id="rAs">—</div></div>
+    <div class="cell"><div class="k">v<sub>B</sub></div><div class="v" id="rB">—</div><div class="s" id="rBs">—</div></div>
+    <div class="cell"><div class="k">v<sub>质心</sub></div><div class="v" id="rC">—</div><div class="s" id="rCs">—</div></div>
+    <div class="cell"><div class="k">总动量 p</div><div class="v" id="rP">—</div><div class="s">m<sub>A</sub>v<sub>A</sub> + m<sub>B</sub>v<sub>B</sub></div></div>
+    <div class="cell"><div class="k">弹簧形变 Δx</div><div class="v" id="rX">—</div><div class="s" id="rXs">—</div></div>
+    <div class="cell"><div class="k">振动周期 T</div><div class="v" id="rT">—</div><div class="s" id="rTs">—</div></div>
+  </section>
+
+  <section class="controls">
+    <div class="card">
+      <h2>初始条件</h2>
+      <div class="grid2">
+        <div class="field"><label for="m1">A 的质量 m<sub>A</sub></label><output id="o_m1"></output><input id="m1" type="range" min="0.5" max="5" step="0.1"></div>
+        <div class="field"><label for="m2">B 的质量 m<sub>B</sub></label><output id="o_m2"></output><input id="m2" type="range" min="0.5" max="5" step="0.1"></div>
+        <div class="field"><label for="v1">A 的初速度</label><output id="o_v1"></output><input id="v1" type="range" min="-5" max="5" step="0.1"></div>
+        <div class="field"><label for="v2">B 的初速度</label><output id="o_v2"></output><input id="v2" type="range" min="-5" max="5" step="0.1"></div>
+        <div class="field"><label for="k">劲度系数 k</label><output id="o_k"></output><input id="k" type="range" min="20" max="400" step="5"></div>
+        <div class="field"><label for="d0">弹簧初始形变</label><output id="o_d0"></output><input id="d0" type="range" min="-0.4" max="0.4" step="0.01"></div>
+      </div>
+      <span class="note">速度向右为正;形变伸长为正、压缩为负。弹簧原长 1.2 m,地面光滑。</span>
+      <span class="warn" id="warn" hidden></span>
+    </div>
+    <div class="card">
+      <h2>播放</h2>
+      <div class="field"><label for="ts">慢放倍率</label><output id="o_ts"></output><input id="ts" type="range" min="0.05" max="1" step="0.05"></div>
+      <div class="btns">
+        <button class="btn primary" id="bPlay">暂停</button>
+        <button class="btn" id="bReset">重置</button>
+        <button class="btn" id="bNext">跳到下一关键时刻</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="showDisp">x–t 图叠加 A、B 各自的位移</label>
+      <label class="chk"><input type="checkbox" id="showF" checked>画出弹簧对物块的弹力</label>
+      <span class="note">按空格键也可以播放/暂停。</span>
+    </div>
+    <div class="card observe">
+      <h2>现在发生了什么</h2>
+      <div id="obs"></div>
+    </div>
+  </section>
+
+  <details class="theory">
+    <summary>原理说明 <span>动量守恒 · 共速 · 恢复原长 · 质心参考系</span></summary>
+    <div class="tb">
+      <section>
+        <h3>1. 为什么动量守恒</h3>
+        <p>水平方向上,A、B 只受弹簧弹力。弹簧是轻的,它对 A 和对 B 的力大小相等、方向相反,是系统内力;地面光滑,没有水平外力。所以系统总动量始终不变:</p>
+        <div class="eq"><i>m</i><sub>A</sub><i>v</i><sub>A</sub> + <i>m</i><sub>B</sub><i>v</i><sub>B</sub> = <i>m</i><sub>A</sub><i>v</i><sub>A0</sub> + <i>m</i><sub>B</sub><i>v</i><sub>B0</sub> = (<i>m</i><sub>A</sub>+<i>m</i><sub>B</sub>)<i>v</i><sub>质心</sub></div>
+        <p>质心速度 <i>v</i><sub>质心</sub> 因此恒定不变,在 v–t 图上是一条水平虚线;A、B 的速度曲线始终在它两侧此消彼长。</p>
+      </section>
+      <section>
+        <h3>2. 共速时弹簧最短(或最长)</h3>
+        <p>只要 B 比 A 快或慢,两者间距就在变,弹簧形变就在变。两者速度相等的瞬间,间距停止变化,形变达到极值:压缩最大或伸长最大。此时两物块速度都等于 <i>v</i><sub>质心</sub>,动能最小,弹性势能最大:</p>
+        <div class="eq"><i>E</i><sub>p,max</sub> = ½<i>μ</i>(<i>v</i><sub>B0</sub> − <i>v</i><sub>A0</sub>)² + ½<i>k</i>Δ<i>x</i><sub>0</sub>² ,&nbsp; <i>μ</i> = <i>m</i><sub>A</sub><i>m</i><sub>B</sub>/(<i>m</i><sub>A</sub>+<i>m</i><sub>B</sub>)</div>
+        <p>v–t 图上两条速度曲线的交点就是共速时刻,x–t 图上对应形变曲线的波峰或波谷。</p>
+      </section>
+      <section>
+        <h3>3. 恢复原长时 = 弹性碰撞的结果</h3>
+        <p>弹簧回到原长时势能为零,动能和动量都回到初值,相当于一次弹性碰撞。若 B 原来静止、A 以 <i>v</i><sub>0</sub> 撞来:</p>
+        <div class="eq"><i>v</i><sub>A</sub>′ = (<i>m</i><sub>A</sub>−<i>m</i><sub>B</sub>)<i>v</i><sub>0</sub>/(<i>m</i><sub>A</sub>+<i>m</i><sub>B</sub>) ,&nbsp; <i>v</i><sub>B</sub>′ = 2<i>m</i><sub>A</sub><i>v</i><sub>0</sub>/(<i>m</i><sub>A</sub>+<i>m</i><sub>B</sub>)</div>
+        <p>等质量时速度交换;A 重 B 轻时 A 继续向前;A 轻 B 重时 A 被弹回。之后弹簧又被拉长,过程周期性重复。</p>
+      </section>
+      <section>
+        <h3>4. 换到质心参考系</h3>
+        <p>让观察者跟着质心一起以 <i>v</i><sub>质心</sub> 运动。在他看来,系统总动量为 0,质心静止,A、B 总是反向运动,各自围绕质心做简谐振动:</p>
+        <div class="eq"><i>ω</i> = √(<i>k</i>/<i>μ</i>) ,&nbsp; <i>T</i> = 2π√(<i>μ</i>/<i>k</i>) ,&nbsp; <i>A</i><sub>A</sub> : <i>A</i><sub>B</sub> = <i>m</i><sub>B</sub> : <i>m</i><sub>A</sub></div>
+        <p>换参考系会改变速度、位移和动能(地面系多出一份 ½(<i>m</i><sub>A</sub>+<i>m</i><sub>B</sub>)<i>v</i><sub>质心</sub>² 的“质心动能”,它永远不能转化为弹性势能),但弹簧形变量、相对速度、共速和原长的时刻在两个参考系里完全一样。</p>
+      </section>
+    </div>
+  </details>
+</div>
+
+<script>
+(() => {
+'use strict';
+const L0 = 1.2;                         // 弹簧原长 m
+const $ = id => document.getElementById(id);
+const P = { m1: 1, m2: 1, v1: 3, v2: 0, k: 50, d0: 0 };
+const S = { t: 0, playing: true, ts: 0.3, frame: 'ground', showDisp: false, showF: true };
+let D = {};
+function derive() {
+  const M = P.m1 + P.m2, mu = P.m1 * P.m2 / M, w = Math.sqrt(P.k / mu);
+  const vc = (P.m1 * P.v1 + P.m2 * P.v2) / M, vr0 = P.v2 - P.v1;
+  const Ad = Math.hypot(P.d0, vr0 / w), phi = Math.atan2(vr0 / w, P.d0);
+  const w1 = 0.26 + 0.1 * Math.sqrt(P.m1), w2 = 0.26 + 0.1 * Math.sqrt(P.m2);
+  const D0 = L0 + (w1 + w2) / 2;
+  const x10 = 0, x20 = D0 + P.d0, xc0 = (P.m1 * x10 + P.m2 * x20) / M;
+  D = { M, mu, w, T: 2 * Math.PI / w, vc, vr0, Ad, phi, w1, w2, D0, x10, x20, xc0 };
+}
+function st(t) { // 地面系精确解
+  const c = Math.cos(D.w * t), s = Math.sin(D.w * t);
+  const d = P.d0 * c + D.vr0 / D.w * s, vr = -P.d0 * D.w * s + D.vr0 * c;
+  const xc = D.xc0 + D.vc * t;
+  const x1 = xc - P.m2 / D.M * (D.D0 + d), x2 = xc + P.m1 / D.M * (D.D0 + d);
+  const v1 = D.vc - P.m2 / D.M * vr, v2 = D.vc + P.m1 / D.M * vr;
+  return { d, vr, xc, x1, x2, v1, v2 };
+}
+const vf = () => S.frame === 'cm' ? D.vc : 0;
+function keyTimes(t0, t1) {
+  if (D.Ad < 1e-6) return [];
+  const out = [];
+  let n = Math.ceil((D.w * t0 - D.phi) / (Math.PI / 2) - 1e-9);
+  for (;; n++) {
+    const t = (D.phi + n * Math.PI / 2) / D.w;
+    if (t > t1 + 1e-9) break;
+    if (t >= t0 - 1e-9 && t > 1e-6) {
+      const even = ((n % 2) + 2) % 2 === 0;
+      const d = st(t).d;
+      out.push({ t, type: even ? (d < 0 ? 'cmax' : 'emax') : 'nat' });
+    }
+  }
+  return out;
+}
+
+/* colors / canvas */
+let C = {};
+const VARS = ['bg','surface','surface-2','ink','muted','line','accent','a','b','cm','spring','force','ep','track','tick','grid','pill','f-ui','f-num'];
+function readColors() { const cs = getComputedStyle(document.documentElement); VARS.forEach(v => C[v] = cs.getPropertyValue('--' + v).trim()); }
+const cvs = {};
+function setup(id) { const c = $(id); cvs[id] = { c, g: c.getContext('2d'), w: 0, h: 0 }; new ResizeObserver(() => size(id)).observe(c.parentElement); }
+let dpr = 1;
+function size(id) { const o = cvs[id], r = o.c.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); o.w = r.width; o.h = r.height; o.c.width = Math.round(r.width * dpr); o.c.height = Math.round(r.height * dpr); }
+['cvT', 'cvV', 'cvX', 'cvE'].forEach(setup);
+function begin(id) { const o = cvs[id]; o.g.setTransform(dpr, 0, 0, dpr, 0, 0); o.g.clearRect(0, 0, o.w, o.h); return o; }
+function pill(g, txt, x, y, col, align = 'center') {
+  const w = g.measureText(txt).width + 10, h = 18;
+  const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  g.fillStyle = C.pill; g.beginPath(); g.roundRect ? g.roundRect(x0, y - h / 2, w, h, 4) : g.rect(x0, y - h / 2, w, h); g.fill();
+  g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, x0 + 5, y + .5);
+}
+function arrow(g, x1, y1, x2, y2, col, lw = 2.2) {
+  const L = Math.hypot(x2 - x1, y2 - y1); if (L < 2) return;
+  const a = Math.atan2(y2 - y1, x2 - x1), hs = Math.min(9, L * .5);
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - Math.cos(a) * hs * .8, y2 - Math.sin(a) * hs * .8); g.stroke();
+  g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - Math.cos(a - .45) * hs, y2 - Math.sin(a - .45) * hs); g.lineTo(x2 - Math.cos(a + .45) * hs, y2 - Math.sin(a + .45) * hs); g.closePath(); g.fill();
+}
+
+/* track view */
+let camX = null;
+function drawTrack(s) {
+  const o = begin('cvT'), g = o.g, W = o.w, H = o.h;
+  const small = W < 600;
+  const viewW = small ? 4.2 : 6;           // 视野宽度 m
+  const sc = W / viewW;
+  // 相机
+  if (S.frame === 'cm') camX = s.xc;
+  else {
+    if (camX === null) camX = s.xc;
+    const lo = camX - viewW * 0.22, hi = camX + viewW * 0.22;
+    if (s.xc < lo) camX = s.xc + viewW * 0.22; if (s.xc > hi) camX = s.xc - viewW * 0.22;
+  }
+  const X = x => W / 2 + (x - camX) * sc;
+  const yG = H * 0.74;
+  // 地面
+  g.fillStyle = C.track; g.fillRect(0, yG, W, H - yG);
+  g.strokeStyle = C.tick; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, yG + .5); g.lineTo(W, yG + .5); g.stroke();
+  g.font = `${small ? 10 : 11}px ${C['f-num']}`; g.fillStyle = C.muted; g.textAlign = 'center'; g.textBaseline = 'top';
+  const xa = Math.floor((camX - viewW / 2) / 0.25) * 0.25;
+  for (let x = xa; x < camX + viewW / 2 + 0.25; x += 0.25) {
+    const major = Math.abs(x / 1 - Math.round(x)) < 1e-6;
+    const px = X(x);
+    g.beginPath(); g.moveTo(px, yG); g.lineTo(px, yG + (major ? 12 : 6)); g.stroke();
+    if (major) g.fillText(`${Math.round(x)} m`, px, yG + 15);
+  }
+  // 方块
+  const hb = (m) => (0.32 + 0.08 * Math.sqrt(m)) * sc;
+  const ha = hb(P.m1), hB = hb(P.m2);
+  const a0 = X(s.x1 - D.w1 / 2), a1 = X(s.x1 + D.w1 / 2), b0 = X(s.x2 - D.w2 / 2), b1 = X(s.x2 + D.w2 / 2);
+  // 弹簧
+  const sy = yG - Math.min(ha, hB) * 0.5;
+  const sx0 = a1, sx1 = Math.max(a1 + 6, b0);
+  const coils = 12, amp = Math.min(ha, hB) * 0.22;
+  g.strokeStyle = C.spring; g.lineWidth = 2; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(sx0, sy);
+  const lead = Math.min(10, (sx1 - sx0) * 0.1);
+  g.lineTo(sx0 + lead, sy);
+  for (let i = 0; i <= coils * 2; i++) { const f = i / (coils * 2); g.lineTo(sx0 + lead + f * (sx1 - sx0 - 2 * lead), sy + (i === 0 || i === coils * 2 ? 0 : (i % 2 ? -amp : amp))); }
+  g.lineTo(sx1, sy); g.stroke();
+  const block = (x0, x1, h, col, lab, m) => {
+    g.fillStyle = col; g.globalAlpha = .9;
+    g.beginPath(); g.roundRect ? g.roundRect(x0, yG - h, x1 - x0, h, 4) : g.rect(x0, yG - h, x1 - x0, h); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#fff'; g.font = `700 ${small ? 13 : 15}px ${C['f-ui']}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(lab, (x0 + x1) / 2, yG - h / 2 - 7);
+    g.font = `${small ? 10 : 11}px ${C['f-num']}`; g.fillText(`${m.toFixed(1)}kg`, (x0 + x1) / 2, yG - h / 2 + 9);
+  };
+  block(a0, a1, ha, C.a, 'A', P.m1);
+  block(b0, b1, hB, C.b, 'B', P.m2);
+  // 质心标记
+  const pc = X(s.xc);
+  g.fillStyle = C.cm; g.beginPath(); g.moveTo(pc, yG + 2); g.lineTo(pc - 7, yG + 13); g.lineTo(pc + 7, yG + 13); g.closePath(); g.fill();
+  g.strokeStyle = C.cm; g.setLineDash([3, 4]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(pc, yG); g.lineTo(pc, yG - Math.max(ha, hB) - 46); g.stroke(); g.setLineDash([]);
+  g.font = `600 ${small ? 11 : 12}px ${C['f-ui']}`; g.fillStyle = C.cm; g.textAlign = 'center'; g.textBaseline = 'top';
+  g.fillText('质心', pc, yG + 30);
+  // 速度箭头(所选参考系)
+  const vsc = Math.min(28, sc * 0.11);
+  const f = vf();
+  const va = s.v1 - f, vb = s.v2 - f;
+  const ya = yG - ha - 22, yb = yG - hB - 22;
+  g.font = `600 ${small ? 11 : 12}px ${C['f-num']}`;
+  const vArrow = (xm, y, v, col) => {
+    if (Math.abs(v) < 0.02) { g.fillStyle = col; g.beginPath(); g.arc(xm, y, 3, 0, 7); g.fill(); pill(g, 'v = 0', xm, y - 16, col); return; }
+    arrow(g, xm, y, xm + v * vsc, y, col, 2.6);
+    pill(g, `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)} m/s`, xm + v * vsc / 2, y - 16, col);
+  };
+  vArrow((a0 + a1) / 2, ya, va, C.a);
+  vArrow((b0 + b1) / 2, yb, vb, C.b);
+  // 弹力
+  if (S.showF && Math.abs(s.d) > 0.004) {
+    const Fm = P.k * Math.abs(s.d), fl = Math.min(70, 8 + Fm * 0.9);
+    const dirA = s.d > 0 ? 1 : -1; // 伸长:A 被拉向右
+    const yfa = yG - ha * 0.25, yfb = yG - hB * 0.25;
+    const ca = dirA > 0 ? a1 : a0, cb = dirA > 0 ? b0 : b1;
+    arrow(g, ca, yfa, ca + dirA * fl, yfa, C.force, 2);
+    arrow(g, cb, yfb, cb - dirA * fl, yfb, C.force, 2);
+    g.font = `${small ? 10 : 11}px ${C['f-ui']}`;
+    g.fillStyle = C.force; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText(`F = ${Fm.toFixed(1)} N`, (ca + cb) / 2, yfa + 10 > yG - 4 ? yG - 18 : yfa + 8);
+  }
+  // 状态标签
+  g.font = `600 ${small ? 11.5 : 13}px ${C['f-ui']}`;
+  const lab = S.frame === 'cm' ? `质心参考系:镜头随质心以 ${D.vc.toFixed(2)} m/s 运动,地面刻度向后退` : '地面参考系:地面刻度静止';
+  pill(g, lab, 8, 16, C.ink, 'left');
+  const kt = keyTimes(Math.max(0, S.t - 0.06 * D.T), S.t + 0.0001).pop();
+  if (kt && S.t - kt.t < 0.06 * D.T) pill(g, kt.type === 'nat' ? '弹簧恢复原长' : kt.type === 'cmax' ? '共速!弹簧压缩最大' : '共速!弹簧伸长最大', W - 8, 16, C.force, 'right');
+}
+
+/* plots */
+function plot(id, opt) {
+  const o = begin(id), g = o.g, W = o.w, H = o.h;
+  const small = W < 380;
+  const L = small ? 40 : 48, R = 10, T = 12, B = 26;
+  const pw = W - L - R, ph = H - T - B;
+  const { t0, t1, y0, y1 } = opt;
+  const X = t => L + (t - t0) / (t1 - t0) * pw, Y = y => T + (y1 - y) / (y1 - y0) * ph;
+  // 网格
+  g.strokeStyle = C.grid; g.lineWidth = 1; g.font = `${small ? 9.5 : 10.5}px ${C['f-num']}`; g.fillStyle = C.muted;
+  const ys = niceStep((y1 - y0) / 5);
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let y = Math.ceil(y0 / ys) * ys; y <= y1 + 1e-9; y += ys) { g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(L + pw, Y(y)); g.stroke(); g.fillText(fmtTick(y, ys), L - 5, Y(y)); }
+  const tsS = niceStep((t1 - t0) / (small ? 4 : 6));
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let t = Math.ceil(t0 / tsS) * tsS; t <= t1 + 1e-9; t += tsS) { g.beginPath(); g.moveTo(X(t), T); g.lineTo(X(t), T + ph); g.stroke(); g.fillText(fmtTick(t, tsS), X(t), T + ph + 5); }
+  g.strokeStyle = C.tick; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(L + pw, Y(0)); g.stroke();
+  g.fillStyle = C.muted; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(opt.yLabel, L + 4, T + 2);
+  g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('t / s', L + pw - 2, T + ph - 2);
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  // 关键时刻
+  keyTimes(t0, Math.min(t1, S.t)).forEach(k => {
+    g.strokeStyle = k.type === 'nat' ? C.muted : C.force; g.setLineDash([4, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(X(k.t), T); g.lineTo(X(k.t), T + ph); g.stroke(); g.setLineDash([]);
+    g.font = `${small ? 9.5 : 10.5}px ${C['f-ui']}`; g.fillStyle = k.type === 'nat' ? C.muted : C.force; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.fillText(k.type === 'nat' ? '原长' : '共速', X(k.t), T + ph - 2);
+  });
+  // 曲线
+  const tEnd = Math.min(t1, S.t), N = Math.max(60, Math.round(pw));
+  opt.series.forEach(se => {
+    g.strokeStyle = se.color; g.lineWidth = se.lw || 2.2; g.setLineDash(se.dash || []);
+    g.beginPath();
+    for (let i = 0; i <= N; i++) { const t = t0 + (tEnd - t0) * i / N; const y = se.f(t); i ? g.lineTo(X(t), Y(y)) : g.moveTo(X(t), Y(y)); }
+    g.stroke(); g.setLineDash([]);
+    const yn = se.f(tEnd); g.fillStyle = se.color; g.beginPath(); g.arc(X(tEnd), Y(yn), 3.5, 0, 7); g.fill();
+  });
+  g.restore();
+  g.strokeStyle = C.line; g.strokeRect(L + .5, T + .5, pw - 1, ph - 1);
+}
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+function fmtTick(v, st) { const d = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)); return (Math.abs(v) < st / 1e6 ? 0 : v).toFixed(d); }
+function drawPlots() {
+  const tw = Math.max(4, 3 * D.T);
+  const t1 = Math.max(tw, S.t), t0 = t1 - tw;
+  const f = vf();
+  const vmax = Math.abs(D.vc - f) + Math.max(P.m1, P.m2) / D.M * D.Ad * D.w;
+  const vr = Math.max(0.5, vmax * 1.15);
+  plot('cvV', { t0, t1, y0: -vr, y1: vr, yLabel: 'v / (m·s⁻¹)', series: [
+    { f: t => D.vc - f, color: C.cm, dash: [6, 4], lw: 1.6 },
+    { f: t => st(t).v1 - f, color: C.a },
+    { f: t => st(t).v2 - f, color: C.b }
+  ] });
+  let xr = Math.max(0.05, D.Ad * 1.25);
+  const series = [{ f: t => st(t).d, color: C.ep, lw: 2.4 }];
+  if (S.showDisp) {
+    const dA = t => st(t).x1 - D.x10 - f * t, dB = t => st(t).x2 - D.x20 - f * t;
+    for (const tt of [t0, (t0 + S.t) / 2, Math.min(t1, S.t)]) xr = Math.max(xr, Math.abs(dA(tt)) * 1.1, Math.abs(dB(tt)) * 1.1);
+    series.push({ f: dA, color: C.a, dash: [5, 4], lw: 1.8 }, { f: dB, color: C.b, dash: [5, 4], lw: 1.8 });
+  }
+  plot('cvX', { t0, t1, y0: -xr, y1: xr, yLabel: 'x / m', series });
+}
+function drawEnergy(s) {
+  const o = begin('cvE'), g = o.g, W = o.w, H = o.h;
+  const f = vf();
+  const e1 = .5 * P.m1 * (s.v1 - f) ** 2, e2 = .5 * P.m2 * (s.v2 - f) ** 2, ep = .5 * P.k * s.d * s.d;
+  const tot = e1 + e2 + ep;
+  const items = [['Ek A', e1, C.a], ['Ek B', e2, C.b], ['Ep 弹簧', ep, C.ep], ['总能量', tot, C.ink]];
+  const wide = W > H * 1.6;
+  const max = Math.max(tot, 1e-6) * 1.05;
+  g.font = `${W < 300 ? 10.5 : 11.5}px ${C['f-ui']}`;
+  if (!wide) {
+    const n = items.length, gap = 8, bw = (W - 20 - gap * (n - 1)) / n, base = H - 40, top = 22;
+    items.forEach(([lab, v, col], i) => {
+      const x = 10 + i * (bw + gap), h = (base - top) * v / max;
+      g.fillStyle = C['surface-2']; g.fillRect(x, top, bw, base - top);
+      g.fillStyle = col; g.globalAlpha = i === 3 ? .35 : .85; g.fillRect(x, base - h, bw, h); g.globalAlpha = 1;
+      g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(lab, x + bw / 2, base + 5);
+      g.font = `${W < 300 ? 9.5 : 10.5}px ${C['f-num']}`; g.fillStyle = C.muted; g.fillText(v.toFixed(2) + ' J', x + bw / 2, base + 20); g.font = `${W < 300 ? 10.5 : 11.5}px ${C['f-ui']}`;
+    });
+  } else {
+    const n = items.length, top = 8, rowH = (H - 16) / n, L = 70, R = 70;
+    items.forEach(([lab, v, col], i) => {
+      const y = top + i * rowH, bh = rowH * 0.56, w = (W - L - R) * v / max;
+      g.fillStyle = C['surface-2']; g.fillRect(L, y + (rowH - bh) / 2, W - L - R, bh);
+      g.fillStyle = col; g.globalAlpha = i === 3 ? .35 : .85; g.fillRect(L, y + (rowH - bh) / 2, w, bh); g.globalAlpha = 1;
+      g.fillStyle = C.ink; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(lab, L - 8, y + rowH / 2);
+      g.textAlign = 'left'; g.fillStyle = C.muted; g.fillText(v.toFixed(2) + ' J', W - R + 8, y + rowH / 2);
+    });
+  }
+  if (S.frame === 'cm') { g.fillStyle = C.muted; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(`另有质心动能 ${(.5 * D.M * D.vc * D.vc).toFixed(2)} J 不参与转化`, 8, 4); }
+}
+
+/* readouts & text */
+const sgn = (v, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
+let lastR = 0;
+function readout(s, force) {
+  const now = performance.now(); if (!force && now - lastR < 90) return; lastR = now;
+  const f = vf();
+  $('rA').textContent = sgn(s.v1 - f) + ' m/s'; $('rAs').textContent = S.frame === 'cm' ? `地面系 ${sgn(s.v1)} m/s` : `质心系 ${sgn(s.v1 - D.vc)} m/s`;
+  $('rB').textContent = sgn(s.v2 - f) + ' m/s'; $('rBs').textContent = S.frame === 'cm' ? `地面系 ${sgn(s.v2)} m/s` : `质心系 ${sgn(s.v2 - D.vc)} m/s`;
+  $('rC').textContent = sgn(D.vc - f) + ' m/s'; $('rCs').textContent = S.frame === 'cm' ? '质心系中质心静止' : '始终不变';
+  const p = P.m1 * (s.v1 - f) + P.m2 * (s.v2 - f);
+  $('rP').textContent = sgn(Math.abs(p) < 5e-4 ? 0 : p) + ' kg·m/s';
+  $('rX').textContent = sgn(s.d, 3) + ' m'; $('rXs').textContent = Math.abs(s.d) < 0.002 ? '原长' : s.d > 0 ? '伸长' : '压缩';
+  $('rT').textContent = D.T.toFixed(3) + ' s'; $('rTs').textContent = `ω = √(k/μ) = ${D.w.toFixed(2)} rad/s`;
+  $('vtFrame').textContent = S.frame === 'cm' ? '质心参考系' : '地面参考系';
+  $('enFrame').textContent = S.frame === 'cm' ? '质心系' : '地面系';
+}
+function observe(s) {
+  const out = [];
+  if (D.Ad < 1e-4) out.push(['匀速', `两物块速度相同、弹簧无形变,没有相对运动,一起以 ${D.vc.toFixed(2)} m/s 匀速前进。`]);
+  else {
+    const c = s.d < -0.002, e = s.d > 0.002;
+    let txt;
+    if (!c && !e) txt = '弹簧接近原长,弹力很小,两物块速度接近这一轮的“碰后速度”。';
+    else if (c && s.vr < 0) txt = '弹簧正被继续压缩:弹力把 A 往左推、把 B 往右推,A 减速、B 加速,直到两者共速。';
+    else if (c) txt = '弹簧从压缩状态恢复:B 比 A 快,间距变大,势能转回动能。';
+    else if (e && s.vr > 0) txt = '弹簧正被拉长:弹力把 A 往右拉、把 B 往左拉,两者速度逐渐接近。';
+    else txt = '弹簧从伸长状态收缩:A 追上来,间距变小,势能转回动能。';
+    out.push(['过程', txt]);
+    const nk = keyTimes(S.t + 1e-6, S.t + D.T)[0];
+    if (nk) out.push(['下一刻', `${(nk.t - S.t).toFixed(3)} s 后${nk.type === 'nat' ? '弹簧恢复原长' : nk.type === 'cmax' ? '共速,弹簧压缩最大' : '共速,弹簧伸长最大'}。`]);
+    if (Math.abs(P.v2) < 1e-9 && Math.abs(P.d0) < 1e-9 && P.v1 !== 0) {
+      const a = (P.m1 - P.m2) / D.M * P.v1, b = 2 * P.m1 / D.M * P.v1;
+      out.push(['结论', `每次恢复原长时(地面系):v<sub>A</sub> = ${sgn(a)} m/s,v<sub>B</sub> = ${sgn(b)} m/s${Math.abs(P.m1 - P.m2) < 1e-9 ? ',速度交换' : P.m1 > P.m2 ? ',A 继续向前' : ',A 被弹回'}。`]);
+    }
+  }
+  out.push(['动量', S.frame === 'cm' ? '质心参考系中总动量恒为 0:A、B 的动量总是等大反向。' : `地面系总动量恒为 ${(D.M * D.vc).toFixed(2)} kg·m/s,两条速度曲线此消彼长。`]);
+  $('obs').innerHTML = out.map(([t, x]) => `<p><span class="tag">${t}</span><br>${x}</p>`).join('');
+}
+
+/* controls */
+const fmts = { m1: v => v.toFixed(1) + ' kg', m2: v => v.toFixed(1) + ' kg', v1: v => sgn(v, 1) + ' m/s', v2: v => sgn(v, 1) + ' m/s', k: v => v.toFixed(0) + ' N/m', d0: v => sgn(v) + ' m' };
+function syncUI() {
+  Object.keys(fmts).forEach(k => { $(k).value = P[k]; $('o_' + k).textContent = fmts[k](P[k]); });
+  $('ts').value = S.ts; $('o_ts').textContent = S.ts.toFixed(2) + '×';
+  $('bPlay').textContent = S.playing ? '暂停' : '播放';
+  const w = $('warn');
+  if (D.Ad > 0.75 * L0) { w.hidden = false; w.textContent = `最大形变 ${D.Ad.toFixed(2)} m,已超过原长的 75%,真实弹簧可能超出弹性限度。可以增大 k 或减小速度。`; } else w.hidden = true;
+}
+function reset() { derive(); S.t = 0; camX = null; syncUI(); }
+Object.keys(fmts).forEach(k => $(k).addEventListener('input', e => { P[k] = +e.target.value; document.querySelectorAll('.preset').forEach(b => b.setAttribute('aria-pressed', 'false')); reset(); }));
+$('ts').addEventListener('input', e => { S.ts = +e.target.value; syncUI(); });
+$('bPlay').addEventListener('click', () => { S.playing = !S.playing; syncUI(); });
+$('bReset').addEventListener('click', reset);
+$('bNext').addEventListener('click', () => { const k = keyTimes(S.t + 1e-6, S.t + 2 * D.T)[0]; if (k) S.t = k.t; S.playing = false; syncUI(); });
+$('showDisp').addEventListener('change', e => { S.showDisp = e.target.checked; $('lgDisp').hidden = !S.showDisp; });
+$('showF').addEventListener('change', e => { S.showF = e.target.checked; });
+const setFrame = f => { S.frame = f; $('fG').setAttribute('aria-pressed', f === 'ground'); $('fC').setAttribute('aria-pressed', f === 'cm'); camX = null; };
+$('fG').addEventListener('click', () => setFrame('ground'));
+$('fC').addEventListener('click', () => setFrame('cm'));
+document.addEventListener('keydown', e => { if (e.code === 'Space' && !/INPUT|BUTTON|SUMMARY/.test(document.activeElement.tagName)) { e.preventDefault(); S.playing = !S.playing; syncUI(); } });
+const PRE = {
+  eq: { m1: 1, m2: 1, v1: 3, v2: 0, k: 50, d0: 0 },
+  heavy: { m1: 3, m2: 1, v1: 3, v2: 0, k: 60, d0: 0 },
+  light: { m1: 1, m2: 3, v1: 3, v2: 0, k: 60, d0: 0 },
+  comp: { m1: 1, m2: 2, v1: 0, v2: 0, k: 80, d0: -0.3 },
+  head: { m1: 1, m2: 1.5, v1: 2, v2: -2, k: 80, d0: 0 }
+};
+document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => {
+  Object.assign(P, PRE[b.dataset.p]);
+  document.querySelectorAll('.preset').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  S.playing = true; reset();
+}));
+
+/* loop */
+let last = performance.now(), lastObs = 0;
+function frame(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  if (S.playing) S.t += dt * S.ts;
+  const s = st(S.t);
+  if (cvs.cvT.w) drawTrack(s);
+  if (cvs.cvV.w) drawPlots();
+  if (cvs.cvE.w) drawEnergy(s);
+  readout(s);
+  if (now - lastObs > 250) { observe(s); lastObs = now; }
+  requestAnimationFrame(frame);
+}
+const themeRefresh = () => readColors();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeRefresh);
+new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+readColors(); reset(); readout(st(0), true); observe(st(0));
+requestAnimationFrame(frame);
+window.sim = { P, S, get D() { return D; }, st, keyTimes, reset };
+})();
+</script>
+
+</body>
+</html>
